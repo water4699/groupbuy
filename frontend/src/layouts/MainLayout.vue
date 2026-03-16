@@ -10,6 +10,7 @@
         <el-menu-item index="/orders"><el-icon><List /></el-icon>订单管理</el-menu-item>
         <el-menu-item index="/leader/list" v-if="userStore.isAdmin"><el-icon><User /></el-icon>团长管理</el-menu-item>
         <el-menu-item index="/leader/apply" v-if="!userStore.isLeader && !userStore.isAdmin"><el-icon><UserFilled /></el-icon>申请团长</el-menu-item>
+        <el-menu-item index="/smart"><el-icon><DataAnalysis /></el-icon>智能分析</el-menu-item>
         <el-menu-item index="/addresses"><el-icon><Location /></el-icon>收货地址</el-menu-item>
         <el-menu-item index="/profile"><el-icon><Setting /></el-icon>个人中心</el-menu-item>
       </el-menu>

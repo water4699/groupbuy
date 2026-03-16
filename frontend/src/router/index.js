@@ -29,6 +29,8 @@ const routes = [
       { path: 'leader/apply', name: 'LeaderApply', component: () => import('@/views/leader/LeaderApply.vue') },
       { path: 'leader/list', name: 'LeaderList', component: () => import('@/views/leader/LeaderList.vue') },
       { path: 'leader/:id', name: 'LeaderDetail', component: () => import('@/views/leader/LeaderDetail.vue') },
+      // 智能分析
+      { path: 'smart', name: 'SmartAnalysis', component: () => import('@/views/smart/SmartAnalysis.vue') },
       // 地址
       { path: 'addresses', name: 'AddressList', component: () => import('@/views/address/AddressList.vue') },
     ]
