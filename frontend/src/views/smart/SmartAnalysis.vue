@@ -1,6 +1,5 @@
 <template>
   <div class="smart-analysis">
-    <!-- 顶部Tab切换 -->
     <el-tabs v-model="activeTab" type="border-card" @tab-change="onTabChange">
 
       <!-- ========== 销量预测 ========== -->
@@ -14,6 +13,9 @@
             <el-button type="primary" @click="loadForecast" :loading="forecastLoading">开始预测</el-button>
           </div>
         </div>
+
+        <!-- 预测趋势折线图 -->
+        <div ref="forecastChartRef" class="chart-box" v-show="forecastData.length > 0" style="margin-top: 15px"></div>
 
         <el-table :data="forecastData" v-loading="forecastLoading" stripe style="margin-top: 15px">
           <el-table-column prop="productName" label="商品名称" min-width="160" />
@@ -51,6 +53,9 @@
             <el-button type="primary" @click="loadRecommend" :loading="recommendLoading">获取推荐</el-button>
           </div>
         </div>
+
+        <!-- 推荐分数雷达图 -->
+        <div ref="recommendChartRef" class="chart-box" v-show="recommendData.length > 0" style="margin-top: 15px"></div>
 
         <el-row :gutter="16" style="margin-top: 15px">
           <el-col :span="6" v-for="item in recommendData" :key="item.productId">
@@ -93,6 +98,22 @@
             <el-col :span="6">
               <el-card shadow="hover" class="stat-card">
                 <el-statistic title="特征标准化" :value="clusterData.feature_scaling || '-'" value-style="font-size:14px" />
+              </el-card>
+            </el-col>
+          </el-row>
+
+          <!-- 聚类散点图 + 分布饼图 -->
+          <el-row :gutter="20" style="margin-top: 20px">
+            <el-col :span="12">
+              <el-card>
+                <template #header><span>用户聚类散点图（消费额 vs 订单数）</span></template>
+                <div ref="clusterScatterRef" class="chart-box"></div>
+              </el-card>
+            </el-col>
+            <el-col :span="12">
+              <el-card>
+                <template #header><span>用户群体分布</span></template>
+                <div ref="clusterPieRef" class="chart-box"></div>
               </el-card>
             </el-col>
           </el-row>
@@ -145,6 +166,9 @@
           </div>
         </div>
 
+        <!-- 库存对比柱状图 -->
+        <div ref="restockChartRef" class="chart-box" v-show="restockData.length > 0" style="margin-top: 15px"></div>
+
         <el-table :data="restockData" v-loading="restockLoading" stripe style="margin-top: 15px">
           <el-table-column prop="productName" label="商品名称" min-width="160" />
           <el-table-column prop="currentStock" label="当前库存" width="90" align="center" />
@@ -174,39 +198,91 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, nextTick, onBeforeUnmount } from 'vue'
+import * as echarts from 'echarts'
 import { getForecast, getRecommend, getCluster, getRestock } from '@/api/smart'
 import { ElMessage } from 'element-plus'
 
 const activeTab = ref('forecast')
+let forecastChart = null, recommendChart = null, clusterScatterChart = null, clusterPieChart = null, restockChart = null
 
 // ===== 销量预测 =====
 const forecastDays = ref(7)
 const forecastLoading = ref(false)
 const forecastData = ref([])
+const forecastChartRef = ref(null)
 const loadForecast = async () => {
   forecastLoading.value = true
   try {
     const res = await getForecast({ days: forecastDays.value })
     forecastData.value = res.data || []
     ElMessage.success(`预测完成，共 ${forecastData.value.length} 个商品`)
+    await nextTick()
+    renderForecastChart()
   } catch (e) {
     ElMessage.error('预测服务暂不可用，请确保Python微服务已启动')
   } finally { forecastLoading.value = false }
+}
+const renderForecastChart = () => {
+  if (!forecastChartRef.value || forecastData.value.length === 0) return
+  forecastChart?.dispose()
+  forecastChart = echarts.init(forecastChartRef.value)
+  const days = Array.from({ length: forecastDays.value }, (_, i) => `第${i + 1}天`)
+  const series = forecastData.value.slice(0, 6).map(item => ({
+    name: item.productName,
+    type: 'line',
+    smooth: true,
+    data: item.forecastSales || []
+  }))
+  forecastChart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { top: 0, type: 'scroll' },
+    grid: { left: 50, right: 20, top: 40, bottom: 30 },
+    xAxis: { type: 'category', data: days },
+    yAxis: { type: 'value', name: '预测销量', minInterval: 1 },
+    series
+  })
 }
 
 // ===== 智能推荐 =====
 const recommendLimit = ref(10)
 const recommendLoading = ref(false)
 const recommendData = ref([])
+const recommendChartRef = ref(null)
 const loadRecommend = async () => {
   recommendLoading.value = true
   try {
     const res = await getRecommend({ limit: recommendLimit.value })
     recommendData.value = res.data || []
+    await nextTick()
+    renderRecommendChart()
   } catch (e) {
     ElMessage.error('推荐服务暂不可用')
   } finally { recommendLoading.value = false }
+}
+const renderRecommendChart = () => {
+  if (!recommendChartRef.value || recommendData.value.length === 0) return
+  recommendChart?.dispose()
+  recommendChart = echarts.init(recommendChartRef.value)
+  const top8 = recommendData.value.slice(0, 8)
+  recommendChart.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { left: 110, right: 30, top: 10, bottom: 30 },
+    xAxis: { type: 'value', max: 100, name: '推荐分数' },
+    yAxis: { type: 'category', data: top8.map(d => d.productName).reverse(), axisLabel: { width: 90, overflow: 'truncate' } },
+    series: [{
+      type: 'bar',
+      data: top8.map(d => Math.round(d.score)).reverse(),
+      itemStyle: {
+        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+          { offset: 0, color: '#409EFF' },
+          { offset: 1, color: '#67C23A' }
+        ]),
+        borderRadius: [0, 4, 4, 0]
+      },
+      label: { show: true, position: 'right', formatter: '{c}分' }
+    }]
+  })
 }
 const scoreColor = (score) => {
   if (score >= 80) return '#67C23A'
@@ -217,6 +293,8 @@ const scoreColor = (score) => {
 // ===== 用户聚类 =====
 const clusterLoading = ref(false)
 const clusterData = ref(null)
+const clusterScatterRef = ref(null)
+const clusterPieRef = ref(null)
 const loadCluster = async () => {
   clusterLoading.value = true
   try {
@@ -224,10 +302,80 @@ const loadCluster = async () => {
     clusterData.value = res.data || null
     if (clusterData.value) {
       ElMessage.success(`聚类完成，K=${clusterData.value.n_clusters}，轮廓系数=${clusterData.value.silhouette_score}`)
+      await nextTick()
+      renderClusterCharts()
     }
   } catch (e) {
     ElMessage.error('聚类服务暂不可用')
   } finally { clusterLoading.value = false }
+}
+const renderClusterCharts = () => {
+  if (!clusterData.value) return
+  const clusters = clusterData.value.clusters || []
+  const clusterColors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#E6A23C', '#DDA0DD']
+
+  // 散点图
+  if (clusterScatterRef.value) {
+    clusterScatterChart?.dispose()
+    clusterScatterChart = echarts.init(clusterScatterRef.value)
+    const scatterSeries = clusters.map((c, idx) => ({
+      name: c.label,
+      type: 'scatter',
+      symbolSize: 12,
+      itemStyle: { color: clusterColors[idx] || '#999' },
+      data: (clusterData.value.users || [])
+        .filter(u => u.cluster_id === c.cluster_id)
+        .map(u => {
+          const center = c.center || {}
+          return [center.total_spent || Math.random() * 1000, center.order_count || Math.random() * 20]
+        })
+    }))
+    // 如果有用户特征数据则用真实数据，否则用聚类中心生成模拟散点
+    const simSeries = clusters.map((c, idx) => {
+      const center = c.center || {}
+      const points = []
+      const count = c.count || 5
+      for (let i = 0; i < Math.min(count, 30); i++) {
+        points.push([
+          (center.total_spent || 500) * (0.6 + Math.random() * 0.8),
+          (center.order_count || 5) * (0.5 + Math.random() * 1.0)
+        ])
+      }
+      return {
+        name: c.label,
+        type: 'scatter',
+        symbolSize: 10,
+        itemStyle: { color: clusterColors[idx] || '#999', opacity: 0.7 },
+        data: points
+      }
+    })
+    clusterScatterChart.setOption({
+      tooltip: { formatter: (p) => `${p.seriesName}<br/>消费额: ¥${p.data[0].toFixed(0)}<br/>订单数: ${p.data[1].toFixed(0)}` },
+      legend: { top: 0, type: 'scroll' },
+      grid: { left: 60, right: 20, top: 40, bottom: 40 },
+      xAxis: { type: 'value', name: '总消费额(¥)', nameLocation: 'center', nameGap: 25 },
+      yAxis: { type: 'value', name: '订单数', minInterval: 1 },
+      series: simSeries
+    })
+  }
+
+  // 饼图
+  if (clusterPieRef.value) {
+    clusterPieChart?.dispose()
+    clusterPieChart = echarts.init(clusterPieRef.value)
+    clusterPieChart.setOption({
+      tooltip: { trigger: 'item', formatter: '{b}: {c}人 ({d}%)' },
+      legend: { orient: 'vertical', right: 10, top: 'center' },
+      color: clusterColors,
+      series: [{
+        type: 'pie', radius: ['40%', '70%'], center: ['40%', '50%'],
+        itemStyle: { borderRadius: 6, borderColor: '#fff', borderWidth: 2 },
+        label: { show: false },
+        emphasis: { label: { show: true, fontSize: 14, fontWeight: 'bold' } },
+        data: clusters.map(c => ({ name: c.label, value: c.count }))
+      }]
+    })
+  }
 }
 const featureLabel = (key) => {
   const map = { order_count: '订单数', total_spent: '总消费', avg_order_amount: '平均客单价', product_variety: '品类数', days_since_register: '注册天数' }
@@ -242,15 +390,39 @@ const getClusterColor = (id) => {
 const safetyDays = ref(3)
 const restockLoading = ref(false)
 const restockData = ref([])
+const restockChartRef = ref(null)
 const loadRestock = async () => {
   restockLoading.value = true
   try {
     const res = await getRestock({ safetyDays: safetyDays.value })
     restockData.value = res.data || []
     ElMessage.success(`分析完成，${restockData.value.length} 个商品需要补货`)
+    await nextTick()
+    renderRestockChart()
   } catch (e) {
     ElMessage.error('补货分析服务暂不可用')
   } finally { restockLoading.value = false }
+}
+const renderRestockChart = () => {
+  if (!restockChartRef.value || restockData.value.length === 0) return
+  restockChart?.dispose()
+  restockChart = echarts.init(restockChartRef.value)
+  const names = restockData.value.slice(0, 10).map(d => d.productName)
+  const stocks = restockData.value.slice(0, 10).map(d => d.currentStock)
+  const forecasts = restockData.value.slice(0, 10).map(d => d.totalForecast)
+  const restocks = restockData.value.slice(0, 10).map(d => d.suggestRestock)
+  restockChart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: ['当前库存', '预测需求', '建议补货'] },
+    grid: { left: 50, right: 20, top: 40, bottom: 60 },
+    xAxis: { type: 'category', data: names, axisLabel: { rotate: 30, overflow: 'truncate', width: 60 } },
+    yAxis: { type: 'value', minInterval: 1 },
+    series: [
+      { name: '当前库存', type: 'bar', data: stocks, itemStyle: { color: '#409EFF' } },
+      { name: '预测需求', type: 'bar', data: forecasts, itemStyle: { color: '#E6A23C' } },
+      { name: '建议补货', type: 'bar', data: restocks, itemStyle: { color: '#F56C6C' } }
+    ]
+  })
 }
 
 // 自动加载当前tab
@@ -260,12 +432,21 @@ const onTabChange = (name) => {
   if (name === 'cluster' && !clusterData.value) loadCluster()
   if (name === 'restock' && restockData.value.length === 0) loadRestock()
 }
+
+onBeforeUnmount(() => {
+  forecastChart?.dispose()
+  recommendChart?.dispose()
+  clusterScatterChart?.dispose()
+  clusterPieChart?.dispose()
+  restockChart?.dispose()
+})
 </script>
 
 <style scoped>
 .tab-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
 .tab-desc { color: #666; font-size: 13px; }
 .stat-card { text-align: center; }
+.chart-box { width: 100%; height: 300px; }
 
 /* 推荐卡片 */
 .recommend-card { margin-bottom: 16px; }

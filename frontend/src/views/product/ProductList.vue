@@ -18,6 +18,12 @@
       </el-form>
       <el-table :data="list" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
+        <el-table-column label="图片" width="80">
+          <template #default="{ row }">
+            <el-image v-if="row.mainImage" :src="row.mainImage" style="width: 50px; height: 50px" fit="cover" />
+            <span v-else style="color: #ccc; font-size: 12px">暂无</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="name" label="商品名称" />
         <el-table-column prop="originalPrice" label="原价" width="100">
           <template #default="{ row }">¥{{ row.originalPrice }}</template>

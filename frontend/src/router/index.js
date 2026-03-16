@@ -25,12 +25,18 @@ const routes = [
       { path: 'orders', name: 'OrderList', component: () => import('@/views/order/OrderList.vue') },
       { path: 'orders/:id', name: 'OrderDetail', component: () => import('@/views/order/OrderDetail.vue') },
       { path: 'checkout', name: 'Checkout', component: () => import('@/views/order/Checkout.vue') },
+      // 购物车
+      { path: 'cart', name: 'Cart', component: () => import('@/views/cart/CartList.vue') },
       // 团长
       { path: 'leader/apply', name: 'LeaderApply', component: () => import('@/views/leader/LeaderApply.vue') },
       { path: 'leader/list', name: 'LeaderList', component: () => import('@/views/leader/LeaderList.vue') },
       { path: 'leader/:id', name: 'LeaderDetail', component: () => import('@/views/leader/LeaderDetail.vue') },
       // 智能分析
       { path: 'smart', name: 'SmartAnalysis', component: () => import('@/views/smart/SmartAnalysis.vue') },
+      // 消息
+      { path: 'messages', name: 'MessageList', component: () => import('@/views/message/MessageList.vue') },
+      // 操作日志（管理员）
+      { path: 'logs', name: 'LogList', component: () => import('@/views/log/LogList.vue') },
       // 地址
       { path: 'addresses', name: 'AddressList', component: () => import('@/views/address/AddressList.vue') },
     ]

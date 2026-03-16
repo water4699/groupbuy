@@ -2,9 +2,11 @@ package com.groupbuy.config;
 
 import com.groupbuy.interceptor.AdminInterceptor;
 import com.groupbuy.interceptor.JwtInterceptor;
+import com.groupbuy.interceptor.OperationLogInterceptor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
@@ -17,6 +19,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     private final JwtInterceptor jwtInterceptor;
     private final AdminInterceptor adminInterceptor;
+    private final OperationLogInterceptor operationLogInterceptor;
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
@@ -37,11 +40,24 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/swagger-ui/**",
                         "/v3/api-docs/**",
                         // 智能算法公开接口
-                        "/api/smart/**"
+                        "/api/smart/**",
+                        // 文件上传
+                        "/api/upload"
                 );
 
         // 管理员权限拦截器 — 拦截 /api/admin/** 请求
         registry.addInterceptor(adminInterceptor)
                 .addPathPatterns("/api/admin/**");
+
+        // 操作日志拦截器 — 记录所有写操作
+        registry.addInterceptor(operationLogInterceptor)
+                .addPathPatterns("/api/**");
+    }
+
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // 映射上传文件目录为静态资源
+        registry.addResourceHandler("/uploads/**")
+                .addResourceLocations("file:uploads/");
     }
 }

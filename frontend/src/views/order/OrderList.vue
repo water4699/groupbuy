@@ -1,7 +1,12 @@
 <template>
   <div class="order-list">
     <el-card>
-      <template #header><span>订单列表</span></template>
+      <template #header>
+        <div class="header">
+          <span>订单列表</span>
+          <el-button type="success" size="small" @click="handleExport" :disabled="list.length === 0">导出Excel</el-button>
+        </div>
+      </template>
       <el-form :inline="true" :model="query" class="search-form">
         <el-form-item>
           <el-select v-model="query.status" placeholder="订单状态" clearable>
@@ -59,6 +64,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { getOrderList, getUserOrders, getLeaderOrders, payOrder, cancelOrder, deliverOrder, confirmOrder } from '@/api/order'
 import { ElMessage } from 'element-plus'
+import { exportCSV } from '@/utils/export'
 
 const userStore = useUserStore()
 const loading = ref(false)
@@ -101,9 +107,26 @@ const handleCancel = async id => { await cancelOrder(id); ElMessage.success('已
 const handleDeliver = async id => { await deliverOrder(id); ElMessage.success('已发货'); fetchData() }
 const handleConfirm = async id => { await confirmOrder(id); ElMessage.success('已确认收货'); fetchData() }
 
+const handleExport = () => {
+  const columns = [
+    { key: 'orderNo', label: '订单号' },
+    { key: 'receiverName', label: '收货人' },
+    { key: 'receiverPhone', label: '联系电话' },
+    { key: 'receiverAddress', label: '收货地址' },
+    { key: 'totalAmount', label: '总金额' },
+    { key: 'payAmount', label: '实付金额' },
+    { key: 'statusLabel', label: '订单状态' },
+    { key: 'createTime', label: '下单时间' }
+  ]
+  const exportData = list.value.map(row => ({ ...row, statusLabel: statusText(row.status) }))
+  exportCSV(exportData, columns, '订单数据')
+  ElMessage.success('导出成功')
+}
+
 onMounted(fetchData)
 </script>
 
 <style scoped>
+.header { display: flex; justify-content: space-between; align-items: center; }
 .search-form { margin-bottom: 20px; }
 </style>

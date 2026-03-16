@@ -16,6 +16,30 @@
             <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
           </el-select>
         </el-form-item>
+        <el-form-item label="商品主图">
+          <el-upload
+            class="avatar-uploader"
+            action="/api/upload"
+            :show-file-list="false"
+            :on-success="handleMainImageSuccess"
+            :before-upload="beforeImageUpload"
+          >
+            <img v-if="form.mainImage" :src="form.mainImage" class="avatar" />
+            <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="商品图片">
+          <el-upload
+            action="/api/upload"
+            list-type="picture-card"
+            :file-list="imageFileList"
+            :on-success="handleImagesSuccess"
+            :on-remove="handleImageRemove"
+            :before-upload="beforeImageUpload"
+          >
+            <el-icon><Plus /></el-icon>
+          </el-upload>
+        </el-form-item>
         <el-form-item label="原价" prop="originalPrice">
           <el-input-number v-model="form.originalPrice" :min="0" :precision="2" />
         </el-form-item>
@@ -45,6 +69,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getProductDetail, createProduct, updateProduct } from '@/api/product'
 import { getCategoryList } from '@/api/category'
 import { ElMessage } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,15 +78,51 @@ const loading = ref(false)
 const submitting = ref(false)
 const categories = ref([])
 const isEdit = computed(() => !!route.params.id)
+const imageFileList = ref([])
 
 const form = reactive({
-  name: '', categoryId: null, originalPrice: 0, groupPrice: 0, stock: 0, unit: '', description: ''
+  name: '', categoryId: null, originalPrice: 0, groupPrice: 0,
+  stock: 0, unit: '', description: '', mainImage: '', images: ''
 })
 
 const rules = {
   name: [{ required: true, message: '请输入商品名称', trigger: 'blur' }],
   originalPrice: [{ required: true, message: '请输入原价', trigger: 'blur' }],
   groupPrice: [{ required: true, message: '请输入团购价', trigger: 'blur' }]
+}
+
+const beforeImageUpload = (file) => {
+  const isImage = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)
+  const isLt5M = file.size / 1024 / 1024 < 5
+  if (!isImage) ElMessage.error('只能上传 JPG/PNG/GIF/WebP 格式的图片')
+  if (!isLt5M) ElMessage.error('图片大小不能超过 5MB')
+  return isImage && isLt5M
+}
+
+const handleMainImageSuccess = (response) => {
+  if (response.code === 200) {
+    form.mainImage = response.data
+    ElMessage.success('主图上传成功')
+  } else {
+    ElMessage.error(response.message || '上传失败')
+  }
+}
+
+const handleImagesSuccess = (response, file, fileList) => {
+  if (response.code === 200) {
+    const urls = fileList
+      .filter(f => f.response?.data || f.url)
+      .map(f => f.response?.data || f.url)
+    form.images = JSON.stringify(urls)
+    ElMessage.success('图片上传成功')
+  }
+}
+
+const handleImageRemove = (file, fileList) => {
+  const urls = fileList
+    .filter(f => f.response?.data || f.url)
+    .map(f => f.response?.data || f.url)
+  form.images = JSON.stringify(urls)
 }
 
 onMounted(async () => {
@@ -72,6 +133,13 @@ onMounted(async () => {
     try {
       const res = await getProductDetail(route.params.id)
       Object.assign(form, res.data)
+      // 回显已有图片
+      if (form.images) {
+        try {
+          const urls = JSON.parse(form.images)
+          imageFileList.value = urls.map((url, i) => ({ name: `image-${i}`, url }))
+        } catch (e) { /* ignore parse error */ }
+      }
     } finally { loading.value = false }
   }
 })
@@ -93,4 +161,7 @@ const handleSubmit = async () => {
 
 <style scoped>
 .header { display: flex; justify-content: space-between; align-items: center; }
+.avatar-uploader .avatar { width: 120px; height: 120px; display: block; object-fit: cover; }
+.avatar-uploader-icon { font-size: 28px; color: #8c939d; width: 120px; height: 120px; text-align: center; line-height: 120px; border: 1px dashed #d9d9d9; border-radius: 6px; cursor: pointer; }
+.avatar-uploader-icon:hover { border-color: #409EFF; }
 </style>
