@@ -1,0 +1,30 @@
+# Java
+target/
+*.class
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Maven
+.mvn/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Python
+python-smart/__pycache__/
+python-smart/*.pyc
+python-smart/venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
